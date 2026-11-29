@@ -22,8 +22,8 @@ The roles below are the current priority set because they carry versions, instal
 | `gh`              | `defaults/main.yml`, `vars/main.yml`, `README.md` | Pinned source build from Git tag                                        |
 | `podman`          | `defaults/main.yml`, `vars/main.yml`, `README.md` | Pinned source build from Git tag                                        |
 | `tmux`            | `defaults/main.yml`, `vars/main.yml`, `README.md` | Pinned source release with checksum                                     |
-| `nvm`             | `defaults/main.yml`, `README.md`                  | Pinned installer script with checksum                                   |
-| `pnpm`            | `defaults/main.yml`, `README.md`                  | Pinned official installer script without checksum                       |
+| `mise`            | `group_vars/all.yml`, `defaults/main.yml`, `README.md` | Checksum-verified binary and pinned developer tools                  |
+| `pnpm`            | `defaults/main.yml`, `README.md`                  | Optional global packages through mise-managed pnpm                       |
 | `dotnet`          | `defaults/main.yml`, `README.md`                  | Channel-based installer script without checksum                         |
 | `cargo`           | `defaults/main.yml`, `vars/main.yml`, `README.md` | Latest from crates.io via `cargo install`                               |
 
@@ -56,7 +56,7 @@ The roles below are the current priority set because they carry versions, instal
   - `copilot_cli_tarball_checksum`: pinned SHA-512 digest
   - `copilot_cli_install_prefix`: `{{ ansible_facts['env'].HOME }}/.local`
   - `copilot_cli_package_dir`: derived npm package payload path
-- Strategy: checksum-verified npm tarball installed with the pinned nvm-managed npm runtime.
+- Strategy: checksum-verified npm tarball installed with the pinned mise-managed npm runtime.
 - Migration behavior: preserves and restores a legacy entry point if installation fails.
 
 ### `antigravity-cli`
@@ -138,28 +138,24 @@ The roles below are the current priority set because they carry versions, instal
 - Strategy: pinned source release with checksum validation.
 - Current gap: source-build dependency and upgrade flow are still lighter than the central Phase 3 notes.
 
-### `nvm`
+### `mise`
 
-- Files: `defaults/main.yml`, `README.md`
+- Files: `group_vars/all.yml`, `defaults/main.yml`, `README.md`
 - User-overridable variables:
-  - `nvm_version`: `v0.40.6`
-  - `nvm_install_url`: installer URL template
-  - `nvm_install_checksum`: `sha256:2ef7e8d4373c1ffd70daa55f919f629e98a619543ffc0a8d892d77a5247e50e4`
-  - `nvm_ref`: `b6cf55f6adf3b953d0e5e00a4049444e300e3af8`
-  - `nvm_node_version`: `v24.20.0`
-  - derived Node.js and npm executable paths under `nvm_dir`
-- Strategy: checksum-pinned installer, verified nvm Git commit, and exact nvm-managed Node.js LTS runtime.
-- Current gap: shell integration still lives outside the role in the Chezmoi-managed shell config.
+  - `mise_version`, `mise_artifacts`: exact mise release and reviewed per-architecture URLs and checksums
+  - `mise_install_dir`, `mise_binary_name`, `mise_binary_path`: user-local executable location
+  - `mise_tool_versions`: exact Node.js, Bun, Python, pnpm, and developer Go versions
+  - `mise_node_version`, `pnpm_version`: shared pins also used by provisioning roles
+  - `mise_config_dir`: user configuration directory for the tool drop-ins
+- Strategy: checksum-verified mise binary, exact developer tool installations, and Chezmoi-managed shell activation.
 
 ### `pnpm`
 
 - Files: `defaults/main.yml`, `README.md`
 - User-overridable variables:
-  - `pnpm_version`: `11.4.0`
-  - `pnpm_install_url`: `https://get.pnpm.io/install.sh`
-  - `pnpm_home`: `{{ ansible_facts['env'].HOME }}/.local/share/pnpm`
+  - `pnpm_home`: existing `PNPM_HOME` or `~/.local/share/pnpm`
   - `pnpm_global_packages`: package/version specs installed with `pnpm install --global`, default `[]`
-- Strategy: pinned official installer script using the current `pnpm@latest` version at the time this role was added; optional global packages from configured package/version specs.
+- Strategy: run the pinned mise-managed pnpm and Node.js when installing optional global packages.
 - Current gap: installer script is not checksum-validated.
 
 ### `dotnet`

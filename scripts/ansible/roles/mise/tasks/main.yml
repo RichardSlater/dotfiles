@@ -20,8 +20,7 @@
 - name: Determine whether mise installation is needed
   ansible.builtin.set_fact:
     mise_install_needed: >-
-      {{ mise_check.rc != 0 or not ((mise_check.stdout | trim) is match(
-        '^' ~ (mise_version | regex_escape) ~ '(\\s|$)')) }}
+      {{ mise_check.rc != 0 or (mise_check.stdout.split() | first | default('')) != mise_version }}
 
 - name: Install verified mise binary
   when: mise_install_needed
@@ -57,11 +56,59 @@
       register: mise_verify
       changed_when: false
       failed_when: >-
-        mise_verify.rc != 0 or not ((mise_verify.stdout | trim) is match(
-        '^' ~ (mise_version | regex_escape) ~ '(\\s|$)'))
+        mise_verify.rc != 0 or (mise_verify.stdout.split() | first | default('')) != mise_version
   always:
     - name: Remove temporary mise download directory
       ansible.builtin.file:
         path: "{{ mise_temp_dir.path }}"
         state: absent
       when: mise_temp_dir.path is defined
+
+- name: Check whether pinned developer tools are installed
+  ansible.builtin.command:
+    argv:
+      - "{{ mise_binary_path }}"
+      - where
+      - "{{ item.key }}@{{ item.value }}"
+    chdir: "{{ ansible_facts['env']['HOME'] }}"
+  loop: "{{ mise_tool_versions | dict2items }}"
+  register: mise_tool_checks
+  changed_when: false
+  failed_when: false
+
+- name: Install missing developer tools with mise
+  ansible.builtin.command:
+    argv:
+      - "{{ mise_binary_path }}"
+      - install
+      - "{{ item.item.key }}@{{ item.item.value }}"
+    chdir: "{{ ansible_facts['env']['HOME'] }}"
+  loop: "{{ mise_tool_checks.results }}"
+  loop_control:
+    label: "{{ item.item.key }}"
+  when: item.rc != 0
+  changed_when: true
+
+- name: Ensure the mise configuration drop-in directory exists
+  ansible.builtin.file:
+    path: "{{ mise_config_dir }}/conf.d"
+    state: directory
+    mode: '0755'
+
+- name: Set the default mise-managed developer tool versions
+  ansible.builtin.copy:
+    dest: "{{ mise_config_dir }}/conf.d/chezmoi-{{ item.key }}.toml"
+    mode: '0644'
+    content: |
+      [tools]
+      {{ item.key }} = {{ item.value | to_json }}
+      {% if item.key == 'python' %}
+
+      [settings]
+      idiomatic_version_file_enable_tools = ["python"]
+      {% elif item.key == 'go' %}
+
+      [settings.go]
+      set_gobin = false
+      {% endif %}
+  loop: "{{ mise_tool_versions | dict2items }}"

@@ -5,7 +5,14 @@
   gather_facts: true
   vars:
     mise_test_version: "2026.9.1"
-    mise_test_checksum: "sha256:d02a257f1d867ae4ea582757a4013a09764a57fa53dedee85bccdcbd9ffd5853"
+    mise_tool_versions:
+      node: "26.12.0"
+      bun: "1.3.10"
+      python: "3.14.10"
+      pnpm: "12.11.2"
+      go: "1.27.3"
+    mise_config_dir: "{{ mise_test_root.path }}/config/mise"
+    mise_test_checksum: "sha256:4c5ba6d199ca0ada2a7d885bed38cc3bcfea33f0d9f5f88bc4c586d2f245039f"
   tasks:
     - name: Create mise role test fixture directory
       ansible.builtin.tempfile:
@@ -19,9 +26,21 @@
         mode: '0755'
         content: |
           #!/bin/sh
-          if [ "$1" = "--version" ]; then
-            echo "2026.9.1"
+          set -eu
+          if [ "$1" = --version ]; then
+            echo "2026.9.1 linux-fixture"
+            exit 0
           fi
+          case "$2" in
+            node@26.12.0|bun@1.3.10|python@3.14.10|pnpm@12.11.2|go@1.27.3) ;;
+            *) exit 1 ;;
+          esac
+          runtime="${0%/*}/$2"
+          case "$1" in
+            where) test -d "$runtime" && printf '%s\n' "$runtime" ;;
+            install) mkdir "$runtime" ;;
+            *) exit 1 ;;
+          esac
 
     - name: Install mise from a supported architecture fixture
       ansible.builtin.include_role:
@@ -45,9 +64,30 @@
     - name: Assert the installed fixture reports the pinned version
       ansible.builtin.assert:
         that:
-          - mise_test_installed.stdout == mise_test_version
+          - mise_test_installed.stdout == (mise_test_version ~ ' linux-fixture')
 
-    - name: Verify existing matching mise skips its download URL
+    - name: Read the default configuration for each developer tool
+      ansible.builtin.slurp:
+        src: "{{ mise_config_dir }}/conf.d/chezmoi-{{ item.key }}.toml"
+      loop: "{{ mise_tool_versions | dict2items }}"
+      register: mise_test_tool_config
+
+    - name: Verify all pinned tools and their shell configuration
+      ansible.builtin.command:
+        argv:
+          - "{{ mise_test_root.path }}/install/mise"
+          - where
+          - "{{ item.item.key }}@{{ item.item.value }}"
+      loop: "{{ mise_test_tool_config.results }}"
+      loop_control:
+        label: "{{ item.item.key }}"
+      register: mise_test_runtime
+      changed_when: false
+      failed_when: >-
+        mise_test_runtime.rc != 0 or
+        (item.item.key ~ ' = "' ~ item.item.value ~ '"') not in (item.content | b64decode)
+
+    - name: Verify existing mise and developer tools are not reinstalled
       ansible.builtin.include_role:
         name: mise
       vars:
@@ -68,7 +108,7 @@
         content: |
           #!/bin/sh
           if [ "$1" = "--version" ]; then
-            echo "2026.9.10"
+            echo "2026.9.10 linux-fixture"
           fi
 
     - name: Replace prefix-matching mise version
@@ -89,7 +129,7 @@
       ansible.builtin.command: "{{ mise_test_root.path }}/install/mise --version"
       register: mise_replaced_version
       changed_when: false
-      failed_when: mise_replaced_version.stdout != mise_test_version
+      failed_when: mise_replaced_version.stdout != (mise_test_version ~ ' linux-fixture')
 
     - name: Check unsupported architecture fails before installation
       block:

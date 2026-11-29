@@ -14,24 +14,38 @@
         path: "{{ antigravity_cli_legacy_binary_path }}"
         state: absent
 
-    - name: Check whether npm is available for legacy cleanup
-      ansible.builtin.command: npm --version
-      register: npm_check
-      failed_when: false
-      changed_when: false
-
-    - name: Check whether legacy Gemini CLI npm package is installed
-      ansible.builtin.command: npm list -g @google/gemini-cli --depth=0
+    - name: Check for the legacy Gemini CLI in the managed npm prefix
+      ansible.builtin.command:
+        argv:
+          - "{{ mise_binary_path }}"
+          - exec
+          - "node@{{ mise_node_version }}"
+          - --
+          - npm
+          - list
+          - --global
+          - "@google/gemini-cli"
+          - --depth=0
+        chdir: "{{ ansible_facts['env']['HOME'] }}"
+      environment:
+        NPM_CONFIG_PREFIX: "{{ antigravity_cli_install_prefix }}"
       register: gemini_npm_check
       failed_when: false
       changed_when: false
-      when: npm_check.rc == 0
 
-    - name: Remove legacy Gemini CLI npm package if npm is available
-      ansible.builtin.command: npm uninstall -g @google/gemini-cli
-      when:
-        - npm_check.rc == 0
-        - gemini_npm_check.rc == 0
+    - name: Remove the legacy Gemini CLI from the managed npm prefix
+      ansible.builtin.command:
+        argv:
+          - "{{ mise_binary_path }}"
+          - exec
+          - "node@{{ mise_node_version }}"
+          - --
+          - npm
+          - uninstall
+          - --global
+          - "@google/gemini-cli"
+        chdir: "{{ ansible_facts['env']['HOME'] }}"
+      when: gemini_npm_check.rc == 0
       environment:
         NPM_CONFIG_PREFIX: "{{ antigravity_cli_install_prefix }}"
 

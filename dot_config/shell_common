@@ -35,8 +35,16 @@ export VISUAL=$EDITOR
 [ -d "$HOME/.dotnet" ] && export PATH="$HOME/.dotnet:$PATH"
 [ -d "$HOME/.dotnet" ] && export DOTNET_ROOT="$HOME/.dotnet"
 
-# Go
-[ -f "/usr/local/go/bin/go" ] && export PATH="$PATH:/usr/local/go/bin"
+# Keep user-installed Go commands on PATH; mise supplies the Go runtime.
+go_user_path=${GOPATH:-"$HOME/go"}
+go_user_bin=${GOBIN:-"${go_user_path%%:*}/bin"}
+if [ -d "$go_user_bin" ]; then
+  case ":$PATH:" in
+    *":$go_user_bin:"*) ;;
+    *) export PATH="$PATH:$go_user_bin" ;;
+  esac
+fi
+unset go_user_path go_user_bin
 
 # =============================================================================
 # Cargo (Rust)
@@ -47,19 +55,17 @@ export VISUAL=$EDITOR
 # =============================================================================
 # pnpm
 # =============================================================================
-if [ -d "$HOME/.local/share/pnpm" ]; then
-  export PNPM_HOME="$HOME/.local/share/pnpm"
-  case ":$PATH:" in
-    *":$PNPM_HOME:"*) ;;
-    *) export PATH="$PNPM_HOME:$PATH" ;;
-  esac
-  if [ -d "$PNPM_HOME/bin" ]; then
+# Keep legacy global commands available without preferring the old pnpm CLI.
+export PNPM_HOME="${PNPM_HOME:-"$HOME/.local/share/pnpm"}"
+for pnpm_global_bin in "$PNPM_HOME/bin" "$PNPM_HOME"; do
+  if [ -d "$pnpm_global_bin" ]; then
     case ":$PATH:" in
-      *":$PNPM_HOME/bin:"*) ;;
-      *) export PATH="$PNPM_HOME/bin:$PATH" ;;
+      *":$pnpm_global_bin:"*) ;;
+      *) export PATH="$PATH:$pnpm_global_bin" ;;
     esac
   fi
-fi
+done
+unset pnpm_global_bin
 
 # =============================================================================
 # .NET

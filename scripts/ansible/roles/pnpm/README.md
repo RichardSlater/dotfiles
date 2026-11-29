@@ -1,31 +1,11 @@
-# pnpm
+# pnpm global packages
 
-Ansible role to install [pnpm](https://pnpm.io/) from the official installer script.
+The preceding `mise` role installs the exact pnpm version pinned in
+`group_vars/all.yml`. This role only installs optional user-level global
+packages, using that pnpm and the pinned Node.js via `mise exec`.
 
-## Defaults
+- `pnpm_global_packages`: optional package/version specs, defaults to `[]`.
+- `pnpm_home`: existing `PNPM_HOME` or `~/.local/share/pnpm`.
 
-```yaml
-pnpm_version: "12.3.4"
-pnpm_install_url: "https://get.pnpm.io/install.sh"
-pnpm_home: "{{ ansible_facts['env'].HOME }}/.local/share/pnpm"
-pnpm_global_packages: []
-```
-
-The installer receives the exact `PNPM_VERSION` value and the role verifies the resulting executable version. The official installer endpoint does not publish an independently authoritative checksum for the script; this is a maintainer-approved bounded TLS/source exception recorded in `docs/COMPONENT_VERSION_INVENTORY.md`.
-
-## Global packages
-
-Set `pnpm_global_packages` to package/version specs passed to `pnpm install --global`:
-
-```yaml
-pnpm_global_packages:
-  - "@fission-ai/openspec@latest"
-  - "typescript@5.9.3"
-```
-
-## Notes
-
-- `pnpm_version` is pinned to the current `pnpm@latest` version at the time this role was added.
-- The role installs only when pnpm is missing or installed version differs from `pnpm_version`.
-- `pnpm_global_packages` entries are installed after pnpm itself is verified.
-- Shell PATH integration is handled by the Chezmoi-managed shell config.
+Provisioning does not delete the previous pnpm install, package store, or global
+commands. Chezmoi keeps the global command directories on PATH behind mise.

@@ -44,19 +44,35 @@ System setup roles:
 User setup roles:
 
 - `rootless-networking`
-- `nvm`
-- `pnpm`
-- `bun`
+- `mise` (provisions pinned Node.js, Bun, Python, pnpm, and developer Go)
+- `pnpm` (optional global packages through mise)
 - `hurricanehrndz.rustup`
 - `cargo`
 - `uv`
-- `mise` (pinned user-local toolchain manager; shell activation is Chezmoi-managed)
 - `oxlint` (pinned, checksum-verified user-local linter binary)
 - `speckit`
 - `dotnet`
 - `copilot_cli`
 - `antigravity-cli`
 - `container-cleanup`
+
+## Migrating to mise
+
+Run user provisioning, apply the Chezmoi shell files, and start a fresh login
+session. Bash and Zsh activate mise automatically. Check with
+`mise which node` and `node --version`. The migration does not remove
+existing nvm installations or copy their global npm packages. Reinstall the
+packages you still need under mise. For projects that relied on `.nvmrc`,
+declare Node.js in the project's `mise.toml` or
+[enable mise's `.nvmrc` support](https://mise.jdx.dev/lang/node.html#nvmrc-support).
+
+Bash and Zsh also pick up the pinned Bun, Python, pnpm, and Go tools from
+mise. The default Python drop-in enables `.python-version`; if you already
+set `idiomatic_version_file_enable_tools` in your main mise config, add
+`python` to that list. System Python and the `uv` role are unchanged.
+Existing pnpm global commands remain on PATH behind mise. The separate
+system Go install stays available to the privileged GitHub CLI and Podman
+builds; the interactive shells no longer add its bin directory.
 
 ## Privilege boundaries
 

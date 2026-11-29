@@ -1,3 +1,4 @@
 ---
 mise_binary_name: mise
 mise_binary_path: "{{ mise_install_dir }}/{{ mise_binary_name }}"
+mise_config_dir: "{{ ansible_facts['env'].get('XDG_CONFIG_HOME') or ansible_facts['env']['HOME'] ~ '/.config' }}/mise"

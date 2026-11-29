@@ -1,26 +1,33 @@
 ---
 - name: Manage GitHub Copilot CLI installation
   when: copilot_cli_enabled | bool
+  vars:
+    copilot_cli_node_bin: "{{ copilot_cli_node_runtime.stdout | trim }}/bin"
+    copilot_cli_npm_executable: "{{ copilot_cli_node_bin }}/npm"
   block:
-    - name: Check nvm-managed npm runtime
-      ansible.builtin.command: "{{ nvm_npm_executable }} --version"
-      environment:
-        PATH: "{{ nvm_node_bin }}:{{ ansible_facts['env']['PATH'] }}"
-      register: copilot_cli_npm_check
+    - name: Resolve the pinned mise-managed Node.js runtime for Copilot CLI
+      ansible.builtin.command:
+        argv:
+          - "{{ mise_binary_path }}"
+          - where
+          - "node@{{ mise_node_version }}"
+        chdir: "{{ ansible_facts['env']['HOME'] }}"
+      register: copilot_cli_node_runtime
       changed_when: false
-      failed_when: false
 
-    - name: Assert nvm-managed npm runtime is available for Copilot CLI
-      ansible.builtin.assert:
-        that:
-          - copilot_cli_npm_check.rc == 0
-        fail_msg: >-
-          Copilot CLI requires the nvm-managed npm executable at {{ nvm_npm_executable }},
-          but it is unavailable. Ensure the nvm role installed Node.js {{ nvm_node_version }}
-          before running copilot_cli; do not fall back to a bare or OS-provided npm.
+    - name: Check mise-managed npm runtime
+      ansible.builtin.command:
+        argv:
+          - "{{ copilot_cli_npm_executable }}"
+          - --version
+      environment:
+        PATH: "{{ copilot_cli_node_bin }}:{{ ansible_facts['env']['PATH'] }}"
+      changed_when: false
 
     - name: Check if copilot is already installed
       ansible.builtin.command: "{{ copilot_cli_install_prefix }}/bin/copilot --version"
+      environment:
+        PATH: "{{ copilot_cli_node_bin }}:{{ ansible_facts['env']['PATH'] }}"
       register: copilot_cli_check
       failed_when: false
       changed_when: false
@@ -100,7 +107,7 @@
         - name: Install exact GitHub Copilot CLI npm package
           ansible.builtin.command:
             argv:
-              - "{{ nvm_npm_executable }}"
+              - "{{ copilot_cli_npm_executable }}"
               - install
               - --global
               - --prefix
@@ -108,12 +115,14 @@
               - "{{ copilot_cli_temp_dir.path }}/copilot.tgz"
           environment:
             NPM_CONFIG_UPDATE_NOTIFIER: "false"
-            PATH: "{{ nvm_node_bin }}:{{ ansible_facts['env']['PATH'] }}"
+            PATH: "{{ copilot_cli_node_bin }}:{{ ansible_facts['env']['PATH'] }}"
           register: copilot_cli_install_result
           changed_when: copilot_cli_install_result.rc == 0
 
         - name: Verify GitHub Copilot CLI installation
           ansible.builtin.command: "{{ copilot_cli_install_prefix }}/bin/copilot --version"
+          environment:
+            PATH: "{{ copilot_cli_node_bin }}:{{ ansible_facts['env']['PATH'] }}"
           register: copilot_cli_verify
           changed_when: false
           failed_when: >-

@@ -90,49 +90,8 @@ if command -v oh-my-posh &> /dev/null; then
   fi
 fi
 
-# Load nvm from either $HOME/.nvm or $HOME/.config/nvm
-if [ -f "$HOME/.nvm/nvm.sh" ]; then
-  export NVM_DIR="$HOME/.nvm"
-elif [ -f "$HOME/.config/nvm/nvm.sh" ]; then
-  export NVM_DIR="$HOME/.config/nvm"
-else
-  NVM_DIR=""
-fi
-
-if [ -n "$NVM_DIR" ] && [ -f "$NVM_DIR/nvm.sh" ]; then
-  chmod +x "$NVM_DIR/nvm.sh"
-  source "$NVM_DIR/nvm.sh"  # This loads nvm
-
-  autoload -U add-zsh-hook
-  load-nvmrc() {
-    local node_version="$(nvm version)"
-    local nvmrc_path="$(nvm_find_nvmrc)"
-
-    if [ -n "$nvmrc_path" ]; then
-      local nvmrc_node_version=$(nvm version "$(cat "${nvmrc_path}")")
-
-      if [ "$nvmrc_node_version" = "N/A" ]; then
-        nvm install
-      elif [ "$nvmrc_node_version" != "$node_version" ]; then
-        nvm use
-      fi
-    elif [ "$node_version" != "$(nvm version default)" ]; then
-      echo "Reverting to nvm default version"
-      nvm use default
-    fi
-  }
-  add-zsh-hook chpwd load-nvmrc
-  load-nvmrc
-fi
-
 unset __conda_setup
 # <<< conda initialize <<<
-
-# go start
-if command -v go &> /dev/null; then
-  export PATH="$(go env GOPATH)/bin:$PATH"
-fi
-# go end
 
 # taskctl start
 if command -v taskctl &> /dev/null; then
@@ -149,32 +108,12 @@ fi
 # VS Code shell integration
 [[ "$TERM_PROGRAM" == "vscode" ]] && . "$(code --locate-shell-integration-path zsh)"
 
-# NVM bash completion (if available)
-[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"
-
-# PyEnv
-PYENV_ROOT="$HOME/.pyenv"
-if [ -d "$PYENV_ROOT" ]; then
-  export PYENV_ROOT
-  [[ -d $PYENV_ROOT/bin ]] && export PATH="$PYENV_ROOT/bin:$PATH"
-  eval "$(pyenv init - zsh)"
-fi
-
 if command -v uv &> /dev/null; then
   eval "$(uv generate-shell-completion zsh)"
 fi
 
 if command -v mise &> /dev/null; then
   eval "$(mise activate zsh)"
-fi
-
-if [ -s "$HOME/.bun/_bun" ]; then
-  # bun completions
-  source "$HOME/.bun/_bun"
-
-  # bun
-  export BUN_INSTALL="$HOME/.bun"
-  export PATH="$BUN_INSTALL/bin:$PATH"
 fi
 
 [[ -e "$HOME/.local/lib/oracle-cli/lib/python3.13/site-packages/oci_cli/bin/oci_autocomplete.sh" ]] && source "$HOME/.local/lib/oracle-cli/lib/python3.13/site-packages/oci_cli/bin/oci_autocomplete.sh"

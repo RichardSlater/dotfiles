@@ -94,13 +94,11 @@
     rustup_user: "{{ ansible_facts['user_id'] }}"
   roles:
     - rootless-networking
-    - nvm
+    - mise
     - pnpm
-    - bun
     - hurricanehrndz.rustup
     - cargo
     - uv
-    - mise
     - oxlint
     - speckit
     - dotnet

@@ -12,10 +12,14 @@ inputs in `group_vars/all.yml`:
 - `mise_version`
 - `mise_install_dir`
 - `mise_artifacts`
+- `mise_tool_versions` (exact versions for Node.js, Bun, Python, pnpm, and Go)
 
 The role exposes `mise_binary_name` and the derived `mise_binary_path` in
 `defaults/main.yml`. Hosts not present in `mise_artifacts` fail before any
-download or installation work.
+download or installation work. The role installs the pinned developer tools
+through mise and sets defaults in `conf.d/chezmoi-<tool>.toml` under
+`mise_config_dir` without rewriting the user's main mise config. Go is for
+user sessions here; the system Go used by privileged builds is separate.
 
 ## Verification
 

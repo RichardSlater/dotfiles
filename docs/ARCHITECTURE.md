@@ -97,8 +97,8 @@ System roles:
 User roles:
 
 - `rootless-networking`
-- `nvm`
-- `bun`
+- `mise` (Node.js, Bun, Python, pnpm, and developer Go)
+- `pnpm` (optional global packages only)
 - `hurricanehrndz.rustup`
 - `cargo`
 - `uv`
