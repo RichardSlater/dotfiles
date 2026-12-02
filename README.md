@@ -40,7 +40,7 @@ cd scripts/ansible && ansible-galaxy install -r requirements.yml && ansible-play
 For broader validation, use the repository tasks and helper scripts:
 
 - `.vscode/test-dotfiles.sh` for Docker-based Chezmoi rendering and doctor checks.
-- The scheduled (or manually dispatched) CI job uses Lima to boot a disposable Debian 12 VM, then runs `.vscode/test-ansible-idempotence.sh` as an unprivileged user with passwordless sudo. The test applies the full playbook twice, including systemd services and rootless networking, and requires zero changes on the second pass. Do not run this script on a workstation; it applies system-wide provisioning.
+- For an optional manual idempotence check, run `DOTFILES_DISPOSABLE_VM=1 bash .vscode/test-ansible-idempotence.sh` only inside a disposable Debian 12 VM, as a non-root user with a systemd session and passwordless sudo. The test applies the full playbook twice and requires zero changes on the second pass. Do not run it on a workstation; it applies system-wide provisioning.
 - `yamllint .`, `ansible-lint playbook.yml`, and shell linting for repo scripts.
 
 ## Documentation
