@@ -1,19 +1,14 @@
 {
-  "defaultProvider": "local-rig",
-  "defaultModel": "qwen3.8-27b",
+  "defaultProvider": "openai-codex",
+  "defaultModel": "gpt-6.2-sol",
   "defaultThinkingLevel": "medium",
   "enabledModels": [
-    "local-rig/qwen3.8-27b",
-    "openai-codex/gpt-6-astra",
-    "openai-codex/gpt-6.1-sol",
+    "openai-codex/gpt-6.2-astra",
+    "openai-codex/gpt-6.2-sol",
     "openai-codex/gpt-6.1-terra",
     "openai-codex/gpt-6-luna",
-    "openrouter/qwen/qwen3.8-27b",
-    "openrouter/qwen/qwen3.8-flash"
+    "local-rig/qwen3.8-27b"
   ],
-  "subagents": {
-    "defaultModel": "local-rig/qwen3.8-27b"
-  },
   "packages": [
     "git:github.com/richards-ensono/pi-openspec-status",
     "npm:@juicesharp/rpiv-ask-user-question",
