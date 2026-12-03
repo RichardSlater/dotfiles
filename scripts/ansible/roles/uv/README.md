@@ -12,10 +12,10 @@ Ansible role to install the `uv` Python package manager and optional `uv tool` p
 User-overridable variables from `defaults/main.yml`:
 
 ```yaml
-uv_version: "0.12.9"
+uv_version: "0.13.12"
 uv_platform: "x86_64-unknown-linux-gnu"
 uv_download_url: "https://github.com/astral-sh/uv/releases/download/{{ uv_version }}/uv-{{ uv_platform }}.tar.gz"
-uv_checksum: "sha256:ec7a99cd05e0cd7f80243f135ce1361c76835cb0ee60055d14d20eba8eba1460"
+uv_checksum: "sha256:0bc2e0afabc7791518b20545e54bc5dec8c401b4063ce4b5060133a73210f8ee"
 uv_install_dir: "{{ ansible_env.HOME }}/.local/bin"
 ```
 

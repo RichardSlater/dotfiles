@@ -7,9 +7,9 @@ This role installs the official [`@github/copilot`](https://www.npmjs.com/packag
 ```yaml
 copilot_cli_enabled: true
 copilot_cli_package: "@github/copilot"
-copilot_cli_version: "1.0.82"
-copilot_cli_tarball_url: "https://registry.npmjs.org/@github/copilot/-/copilot-1.0.82.tgz"
-copilot_cli_tarball_checksum: "sha512:fa60c8c013b7742a4bde4dab54b738fb5b45cea71505324d03fd1ca3ea2412998281c1e36b3f750aaabbfbea4928de72250b860ba6ca6a7826ecf4a885e2355f"
+copilot_cli_version: "1.0.119"
+copilot_cli_tarball_url: "https://registry.npmjs.org/@github/copilot/-/copilot-1.0.119.tgz"
+copilot_cli_tarball_checksum: "sha512:d150e509e2c3906b3cd7dcb61caf0b91d80a135c9f52d3a906777c1322a5995b2a11378cc0065148ab789573832855ebc18ca9bd35a5c9bf9176d179ef77d3ae"
 copilot_cli_install_prefix: "{{ ansible_facts['env'].HOME }}/.local"
 copilot_cli_package_dir: "{{ copilot_cli_install_prefix }}/lib/node_modules/@github/copilot"
 ```

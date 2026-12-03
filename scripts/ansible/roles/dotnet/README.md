@@ -14,11 +14,11 @@ Installs a reviewed exact .NET SDK archive into the invoking user's local
 User-overridable variables from `defaults/main.yml`:
 
 ```yaml
-dotnet_sdk_version: "10.0.400"
+dotnet_sdk_version: "10.0.404"
 dotnet_install_dir: "{{ ansible_env.HOME }}/.dotnet"
 dotnet_artifacts:
   x86_64:
-    url: "https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.400/dotnet-sdk-10.0.400-linux-x64.tar.gz"
+    url: "https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.404/dotnet-sdk-10.0.404-linux-x64.tar.gz"
     checksum: "sha512:<publisher-sha-512>"
 ```
 

@@ -6,7 +6,7 @@ and verifies its SHA-256 digest before installing it to `~/.local/bin/oxlint`.
 
 ## Variables
 
-- `oxlint_version`: pinned Oxlint version (`1.81.0`).
+- `oxlint_version`: pinned Oxlint version (`1.96.0`).
 - `oxlint_install_dir`: user-local binary directory.
 - `oxlint_artifacts`: reviewed Linux artifacts keyed by Ansible architecture.
 

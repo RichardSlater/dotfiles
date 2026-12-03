@@ -13,8 +13,8 @@ Ansible role to build and install the GitHub CLI from source.
 User-overridable variables from `defaults/main.yml`:
 
 ```yaml
-gh_release_version: "v2.100.0"
-gh_version: "45437bc7eeeb3359bbfddd1742f79de7652fd3e2"
+gh_release_version: "v2.106.0"
+gh_version: "529111a21612ff1e29dc45e567a157df24e0e243"
 gh_build_dir: "/tmp/gh_build"
 ```
 

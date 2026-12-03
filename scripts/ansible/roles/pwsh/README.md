@@ -13,7 +13,7 @@ Ansible role to install PowerShell on supported Linux systems.
 User-overridable variables from `defaults/main.yml`:
 
 ```yaml
-pwsh_target_version: "7.6.1"
+pwsh_target_version: "7.6.10"
 ```
 
 Internal variables from `vars/main.yml`:

@@ -6,11 +6,11 @@ oh_my_posh_arch_map:
   x86_64: "amd64"
   aarch64: "arm64"
 
-oh_my_posh_version: "v31.9.1"
+oh_my_posh_version: "v33.4.2"
 
 oh_my_posh_checksums:
-  amd64: "sha256:574074a4e84797180e0bda0d133da5f01fbda89ecdb450134c7e566b9a389212"
-  arm64: "sha256:a04e7aed0d233ac861161c0f3d4d70912b0747764fd5b10f6bd19c0b6510eb49"
+  amd64: "sha256:87817a0cdc77ebb8d037784bc13544966e4a3010dd4f18ebf0ebcb306e284aa2"
+  arm64: "sha256:0b7624ee34f11d616d8d0f03a3762518d379b14e89d2d34928281975eccbd0f2"
 
 oh_my_posh_arch: "{{ oh_my_posh_arch_map[ansible_facts['architecture']] | default('unsupported') }}"
 oh_my_posh_checksum: "{{ oh_my_posh_checksums[oh_my_posh_arch] | default(omit) }}"
