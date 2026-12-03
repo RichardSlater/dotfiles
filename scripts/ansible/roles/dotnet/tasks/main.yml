@@ -1,150 +1,77 @@
 ---
 - name: Reject unsupported .NET SDK architecture
   ansible.builtin.assert:
-    that:
-      - ansible_facts['architecture'] in dotnet_artifacts
-    fail_msg: >-
-      No reviewed .NET SDK artifact is configured for architecture
-      {{ ansible_facts['architecture'] }}. Supported architectures are:
-      {{ dotnet_artifacts.keys() | join(', ') }}.
+    that: ansible_facts['architecture'] in dotnet_artifacts
+    fail_msg: "No reviewed .NET artifact for {{ ansible_facts['architecture'] }}"
 
-- name: Check installed .NET SDK version
+- name: Define the checksum-pinned .NET SDK mise configuration
+  ansible.builtin.set_fact:
+    dotnet_mise_configuration: |
+      [tools."http:dotnet"]
+      version = {{ dotnet_sdk_version | to_json }}
+      url = {{ dotnet_artifacts[ansible_facts['architecture']].url | to_json }}
+      checksum = {{ dotnet_artifacts[ansible_facts['architecture']].checksum | to_json }}
+      bin_path = "."
+
+- name: Check whether the pinned .NET SDK is installed
   ansible.builtin.command:
-    argv:
-      - "{{ dotnet_install_dir }}/dotnet"
-      - --version
-  register: dotnet_current_version
+    argv: ["{{ mise_binary_path }}", where, "http:dotnet@{{ dotnet_sdk_version }}"]
+    chdir: "{{ ansible_facts['env']['HOME'] }}"
+  register: dotnet_mise_existing
   changed_when: false
   failed_when: false
 
-- name: Install the reviewed .NET SDK
-  when: dotnet_current_version.rc != 0 or (dotnet_current_version.stdout | trim) != dotnet_sdk_version
+- name: Install the pinned .NET SDK without activating it
+  when: dotnet_mise_existing.rc != 0
   block:
-    - name: Create a temporary directory for the .NET SDK archive
+    - name: Create a private staging directory for the mise configuration
       ansible.builtin.tempfile:
         state: directory
-        suffix: dotnet_sdk
-      register: dotnet_temporary_directory
+        suffix: dotnet_mise
+      register: dotnet_mise_stage
 
-    - name: Download and verify the .NET SDK archive
-      ansible.builtin.get_url:
-        url: "{{ dotnet_artifacts[ansible_facts['architecture']].url }}"
-        dest: "{{ dotnet_temporary_directory.path }}/dotnet-sdk.tar.gz"
-        checksum: "{{ dotnet_artifacts[ansible_facts['architecture']].checksum }}"
+    - name: Stage the checksum-pinned mise configuration
+      ansible.builtin.copy:
+        dest: "{{ dotnet_mise_stage.path }}/mise.toml"
         mode: '0600'
+        content: "{{ dotnet_mise_configuration }}"
 
-    - name: Create a staged .NET SDK directory
-      ansible.builtin.tempfile:
-        state: directory
-        suffix: dotnet_stage
-      register: dotnet_staged_directory
-
-    - name: Extract the verified .NET SDK into the staging directory
-      ansible.builtin.unarchive:
-        src: "{{ dotnet_temporary_directory.path }}/dotnet-sdk.tar.gz"
-        dest: "{{ dotnet_staged_directory.path }}"
-        remote_src: true
-
-    - name: Inspect .NET SDK recovery path
-      ansible.builtin.stat:
-        path: "{{ dotnet_install_dir }}.ansible-backup"
-        follow: false
-      register: dotnet_backup_path
-
-    - name: Refuse to overwrite an existing .NET SDK recovery path
-      ansible.builtin.assert:
-        that:
-          - not dotnet_backup_path.stat.exists
-        fail_msg: >-
-          Refusing to replace {{ dotnet_install_dir }} because its recovery
-          path already exists at {{ dotnet_install_dir }}.ansible-backup.
-
-    - name: Inspect current .NET SDK installation
-      ansible.builtin.stat:
-        path: "{{ dotnet_install_dir }}"
-        follow: false
-      register: dotnet_existing_installation
-
-    - name: Preserve current .NET SDK installation
+    - name: Install the verified .NET SDK with mise
       ansible.builtin.command:
-        argv:
-          - mv
-          - "{{ dotnet_install_dir }}"
-          - "{{ dotnet_install_dir }}.ansible-backup"
-      when: dotnet_existing_installation.stat.exists
-      register: dotnet_preserve_installation
+        argv: ["{{ mise_binary_path }}", install, "http:dotnet@{{ dotnet_sdk_version }}"]
+        chdir: "{{ dotnet_mise_stage.path }}"
+      environment:
+        MISE_TRUSTED_CONFIG_PATHS: "{{ dotnet_mise_stage.path }}"
       changed_when: true
-
-    - name: Activate staged .NET SDK installation
-      ansible.builtin.command:
-        argv:
-          - mv
-          - "{{ dotnet_staged_directory.path }}"
-          - "{{ dotnet_install_dir }}"
-      register: dotnet_activate_installation
-      changed_when: true
-
-    - name: Verify installed .NET SDK version
-      ansible.builtin.command:
-        argv:
-          - "{{ dotnet_install_dir }}/dotnet"
-          - --version
-      register: dotnet_verify
-      changed_when: false
-      failed_when: (dotnet_verify.stdout | trim) != dotnet_sdk_version
-
-    - name: Remove preserved .NET SDK installation
-      ansible.builtin.file:
-        path: "{{ dotnet_install_dir }}.ansible-backup"
-        state: absent
-      when: dotnet_existing_installation.stat.exists
-
-  rescue:
-    - name: Remove failed .NET SDK installation
-      ansible.builtin.file:
-        path: "{{ dotnet_install_dir }}"
-        state: absent
-      when: dotnet_activate_installation is defined
-
-    - name: Restore preserved .NET SDK installation
-      ansible.builtin.command:
-        argv:
-          - mv
-          - "{{ dotnet_install_dir }}.ansible-backup"
-          - "{{ dotnet_install_dir }}"
-      when:
-        - dotnet_preserve_installation is defined
-        - dotnet_preserve_installation.rc == 0
-      changed_when: true
-
-    - name: Report .NET SDK installation failure
-      ansible.builtin.fail:
-        msg: >-
-          .NET SDK installation failed. The previous user-local installation
-          was restored when one was present.
-
   always:
-    - name: Remove the .NET SDK temporary directory
+    - name: Remove the staged mise configuration
       ansible.builtin.file:
-        path: "{{ dotnet_temporary_directory.path }}"
+        path: "{{ dotnet_mise_stage.path }}"
         state: absent
-      when: dotnet_temporary_directory is defined
+      when: dotnet_mise_stage.path is defined
 
-    - name: Remove the .NET SDK staging directory
-      ansible.builtin.file:
-        path: "{{ dotnet_staged_directory.path }}"
-        state: absent
-      when: dotnet_staged_directory is defined
-
-- name: Confirm the configured .NET SDK version is active
+- name: Resolve the installed .NET SDK path
   ansible.builtin.command:
-    argv:
-      - "{{ dotnet_install_dir }}/dotnet"
-      - --version
-  register: dotnet_final_version
+    argv: ["{{ mise_binary_path }}", where, "http:dotnet@{{ dotnet_sdk_version }}"]
+    chdir: "{{ ansible_facts['env']['HOME'] }}"
+  register: dotnet_mise_path
   changed_when: false
-  failed_when: (dotnet_final_version.stdout | trim) != dotnet_sdk_version
 
-- name: Report installed .NET SDK version
-  ansible.builtin.debug:
-    msg: ".NET SDK installed: {{ dotnet_final_version.stdout | trim }}"
+- name: Verify the installed .NET SDK
+  ansible.builtin.command:
+    argv: ["{{ dotnet_mise_path.stdout }}/dotnet", --version]
+    chdir: "{{ ansible_facts['env']['HOME'] }}"
+  environment:
+    DOTNET_ROOT: "{{ dotnet_mise_path.stdout }}"
+  register: dotnet_mise_version
+  changed_when: false
+  failed_when: dotnet_mise_version.rc != 0 or dotnet_mise_version.stdout_lines | last != dotnet_sdk_version
+
+- name: Activate the verified .NET SDK and its DOTNET_ROOT
+  ansible.builtin.copy:
+    dest: "{{ mise_config_dir }}/conf.d/chezmoi-dotnet.toml"
+    mode: '0644'
+    content: |
+      {{ dotnet_mise_configuration }}
+      [env]
+      DOTNET_ROOT = {{ dotnet_mise_path.stdout | to_json }}

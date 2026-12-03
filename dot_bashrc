@@ -124,6 +124,10 @@ if ! shopt -oq posix; then
   fi
 fi
 
+if command -v mise &> /dev/null; then
+  eval "$(mise activate bash)"
+fi
+
 # oh my posh
 if command -v oh-my-posh &> /dev/null; then
   if [ -f "$HOME/.config/oh-my-posh/cloud-native-tokyo-night.omp.json" ]; then
@@ -133,7 +137,7 @@ if command -v oh-my-posh &> /dev/null; then
   fi
 fi
 
-if command -v fzf &> /dev/null; then
+if [[ -r "$HOME/.config/.fzf.bash" ]] && command -v fzf &> /dev/null; then
   source "$HOME/.config/.fzf.bash"
 fi
 
@@ -143,8 +147,4 @@ fi
 
 if command -v uv &> /dev/null; then
   eval "$(uv generate-shell-completion bash)"
-fi
-
-if command -v mise &> /dev/null; then
-  eval "$(mise activate bash)"
 fi

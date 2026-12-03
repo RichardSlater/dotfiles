@@ -76,13 +76,7 @@
   roles:
     - packages
     - tailscale
-    - bat
-    - fzf
     - geerlingguy.go
-    - gh
-    - neovim
-    - oh-my-posh
-    - pwsh
     - tmux
     - zsh
     - wsl
@@ -94,39 +88,42 @@
     rustup_user: "{{ ansible_facts['user_id'] }}"
   roles:
     - rootless-networking
-    - mise
+    - role: mise
+      tags: [mise]
     - pnpm
     - hurricanehrndz.rustup
     - cargo
-    - uv
-    - oxlint
-    - speckit
-    - dotnet
-    - copilot_cli
-    - antigravity-cli
+    - role: uv
+      tags: [uv_tools]
+    - role: speckit
+      tags: [uv_tools]
+    - role: dotnet
+      tags: [dotnet]
+  post_tasks:
+    - name: Update Neovim plugins (LazyVim)
+      tags: [neovim]
+      block:
+        - name: Check if LazyVim config is present
+          ansible.builtin.stat:
+            path: "{{ ansible_facts['env']['HOME'] }}/.config/nvim/lazyvim.json"
+          register: lazyvim_config
 
-- name: Update Neovim Plugins (LazyVim)
-  hosts: localhost
-  tasks:
-    - name: Check if nvim is installed
-      command: which nvim
-      register: nvim_check
-      failed_when: false
-      changed_when: false
-
-    - name: Check if LazyVim config is present
-      ansible.builtin.stat:
-        path: "{{ ansible_facts['env']['HOME'] }}/.config/nvim/lazyvim.json"
-      register: lazyvim_config
-
-    - name: Run LazyVim sync
-      command: nvim --headless "+Lazy! sync" +qa
-      when:
-        - nvim_check.rc == 0
-        - lazyvim_config.stat.exists
-      register: lazy_sync
-      changed_when: "'No updates' not in lazy_sync.stdout"
-      failed_when: false
+        - name: Run LazyVim sync with mise-managed Neovim
+          ansible.builtin.command:
+            argv:
+              - "{{ mise_binary_path }}"
+              - exec
+              - "aqua:neovim/neovim@{{ mise_tool_versions['aqua:neovim/neovim'] }}"
+              - --
+              - nvim
+              - --headless
+              - "+Lazy! sync"
+              - +qa
+            chdir: "{{ ansible_facts['env']['HOME'] }}"
+          when: lazyvim_config.stat.exists
+          register: lazy_sync
+          changed_when: "'No updates' not in lazy_sync.stdout"
+          failed_when: false
 
 - name: Run roles for user
   hosts: localhost

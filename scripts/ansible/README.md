@@ -29,13 +29,7 @@ The current playbook runs in a simple sequence:
 System setup roles:
 
 - `packages`
-- `bat`
-- `fzf`
 - `geerlingguy.go`
-- `gh`
-- `neovim`
-- `oh-my-posh`
-- `pwsh`
 - `tmux`
 - `zsh`
 - `wsl`
@@ -44,16 +38,13 @@ System setup roles:
 User setup roles:
 
 - `rootless-networking`
-- `mise` (provisions pinned Node.js, Bun, Python, pnpm, and developer Go)
+- `mise` (provisions pinned developer runtimes and user CLI tools)
 - `pnpm` (optional global packages through mise)
 - `hurricanehrndz.rustup`
-- `cargo`
-- `uv`
-- `oxlint` (pinned, checksum-verified user-local linter binary)
+- `cargo` (retains `procs`)
+- `uv` (provisions `uv_tools` through mise-managed uv)
 - `speckit`
 - `dotnet`
-- `copilot_cli`
-- `antigravity-cli`
 - `container-cleanup`
 
 ## Migrating to mise
@@ -69,10 +60,15 @@ declare Node.js in the project's `mise.toml` or
 Bash and Zsh also pick up the pinned Bun, Python, pnpm, and Go tools from
 mise. The default Python drop-in enables `.python-version`; if you already
 set `idiomatic_version_file_enable_tools` in your main mise config, add
-`python` to that list. System Python and the `uv` role are unchanged.
+`python` to that list. System Python is unchanged. The `uv` and `speckit`
+roles use the mise-managed `uv` while keeping the existing uv tool environment.
 Existing pnpm global commands remain on PATH behind mise. The separate
-system Go install stays available to the privileged GitHub CLI and Podman
-builds; the interactive shells no longer add its bin directory.
+system Go install stays available to the privileged Podman build; interactive
+shells no longer add its bin directory.
+
+See [CLI cutover and cleanup](../../docs/MISE_CLI_MIGRATION.md) for a
+non-privileged provisioning command, smoke tests, exceptions, and the
+one-time removal of old installs.
 
 ## Privilege boundaries
 

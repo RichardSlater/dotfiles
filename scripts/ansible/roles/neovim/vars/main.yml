@@ -1,7 +1,0 @@
----
-neovim_repo: "https://github.com/neovim/neovim.git"
-neovim_dest: "/usr/local/src/neovim"
-neovim_install_dir: "/usr/local"
-# Release tag v0.12.7 resolves to this immutable commit.
-neovim_version: "96097f57c767ade032da024a1be55686e8c4badd"
-neovim_ref: "96097f57c767ade032da024a1be55686e8c4badd"

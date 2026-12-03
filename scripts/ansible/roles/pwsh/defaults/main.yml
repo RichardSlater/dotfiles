@@ -1,5 +1,0 @@
----
-pwsh_target_version: "7.6.10"
-pwsh_checksums:
-  amd64: "sha256:81a5a944702b116ea74c88b01ba5f1f46b1cd7c42c36d85e1bae90de1230b4d1"
-  arm64: "sha256:7f88934e68e75ade128334e57da7c85f289266926a72b591c1524f3342891683"

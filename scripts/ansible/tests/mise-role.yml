@@ -11,8 +11,11 @@
       python: "3.14.10"
       pnpm: "12.26.0"
       go: "1.27.4"
+      github-cli: "2.106.0"
+      "pypi:yq": "3.4.3"
+      uv: "0.13.12"
     mise_config_dir: "{{ mise_test_root.path }}/config/mise"
-    mise_test_checksum: "sha256:713b19d6a75cf5edbe84e045897faeb575e9da7e479bf89d9e40ee9e9e2e1b0b"
+    mise_test_checksum: "sha256:6a7f28240eb88b2162f0384fb41010c025cf986eaae3b1e3588fdb4cc7212b01"
   tasks:
     - name: Create mise role test fixture directory
       ansible.builtin.tempfile:
@@ -31,14 +34,23 @@
             echo "2026.9.1 linux-fixture"
             exit 0
           fi
+          if [ "$1" = exec ]; then
+            test "$2" = uv@0.13.12 && test -d "${0%/*}/$2"
+            export TEST_PINNED_UV=1
+            shift 3
+            exec "$@"
+          fi
           case "$2" in
-            node@26.14.0|bun@1.4.5|python@3.14.10|pnpm@12.26.0|go@1.27.4) ;;
+            node@26.14.0|bun@1.4.5|python@3.14.10|pnpm@12.26.0|go@1.27.4|github-cli@2.106.0|uv@0.13.12|pypi:yq@3.4.3) ;;
             *) exit 1 ;;
           esac
           runtime="${0%/*}/$2"
           case "$1" in
             where) test -d "$runtime" && printf '%s\n' "$runtime" ;;
-            install) mkdir "$runtime" ;;
+            install)
+              if [ "$2" = pypi:yq@3.4.3 ]; then test "${TEST_PINNED_UV:-}" = 1; fi
+              mkdir "$runtime"
+              ;;
             *) exit 1 ;;
           esac
 
@@ -68,7 +80,7 @@
 
     - name: Read the default configuration for each developer tool
       ansible.builtin.slurp:
-        src: "{{ mise_config_dir }}/conf.d/chezmoi-{{ item.key }}.toml"
+        src: "{{ mise_config_dir }}/conf.d/chezmoi-{{ item.key | regex_replace('[^a-zA-Z0-9_-]', '-') }}.toml"
       loop: "{{ mise_tool_versions | dict2items }}"
       register: mise_test_tool_config
 
@@ -85,7 +97,8 @@
       changed_when: false
       failed_when: >-
         mise_test_runtime.rc != 0 or
-        (item.item.key ~ ' = "' ~ item.item.value ~ '"') not in (item.content | b64decode)
+        (((item.item.key | to_json) if ':' in item.item.key else item.item.key) ~ ' = "' ~ item.item.value ~ '"')
+        not in (item.content | b64decode)
 
     - name: Verify existing mise and developer tools are not reinstalled
       ansible.builtin.include_role:

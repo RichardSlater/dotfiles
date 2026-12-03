@@ -34,7 +34,7 @@ podman_package_map:
   runc: "runc"
 
 podman_build_tags: "seccomp apparmor"
-podman_user: "{{ ansible_env.SUDO_USER | default(ansible_user_id) }}"
+podman_user: "{{ ansible_facts['env']['SUDO_USER'] | default(ansible_facts['user_id']) }}"
 ```
 
 ## Version Strategy

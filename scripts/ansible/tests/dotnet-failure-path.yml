@@ -1,55 +1,78 @@
 ---
-# Run with:
-# ansible-playbook -i inventory/hosts.yml tests/dotnet-failure-path.yml
-- name: Validate .NET role failure paths
+# Run from scripts/ansible with the pinned mise binary already installed.
+- name: Validate mise-managed .NET failure paths
   hosts: localhost
+  connection: local
   gather_facts: true
   vars:
-    dotnet_test_root: "{{ lookup('ansible.builtin.env', 'TMPDIR') | default('/tmp', true) }}/chezmoi-dotnet-role-test"
+    mise_binary_path: "{{ ansible_facts['env']['HOME'] }}/.local/bin/mise"
+    mise_config_dir: "{{ dotnet_test_root.path }}/config"
+    dotnet_sdk_version: '9.9.9'
+    dotnet_test_artifact:
+      url: "file://{{ dotnet_test_root.path }}/invalid.tar.gz"
+      checksum: "sha512:{{ '0' * 128 }}"
   tasks:
-    - name: Reject an unsupported architecture before download
+    - name: Create isolated fixture location
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: dotnet_role_test
+      register: dotnet_test_root
+
+    - name: Run failure-path tests with an isolated mise installation
+      environment:
+        MISE_CONFIG_DIR: "{{ mise_config_dir }}"
+        MISE_DATA_DIR: "{{ dotnet_test_root.path }}/data"
+        MISE_CACHE_DIR: "{{ dotnet_test_root.path }}/cache"
+        MISE_STATE_DIR: "{{ dotnet_test_root.path }}/state"
+        MISE_TRUSTED_CONFIG_PATHS: "{{ mise_config_dir }}"
       block:
-        - ansible.builtin.include_role:
-            name: ../roles/dotnet
-          vars:
-            dotnet_install_dir: "{{ dotnet_test_root }}/unsupported"
-            dotnet_artifacts: {}
-      rescue:
-        - ansible.builtin.set_fact:
-            unsupported_architecture_rejected: true
+        - name: Create mise config directory
+          ansible.builtin.file:
+            path: "{{ mise_config_dir }}/conf.d"
+            state: directory
+            mode: '0700'
 
-    - name: Confirm unsupported architecture rejection
-      ansible.builtin.assert:
-        that: unsupported_architecture_rejected | default(false)
+        - name: Create a local archive with the wrong checksum
+          ansible.builtin.copy:
+            dest: "{{ dotnet_test_root.path }}/invalid.tar.gz"
+            content: not a .NET SDK archive
+            mode: '0600'
 
-    - name: Create a local invalid archive for checksum validation
-      ansible.builtin.copy:
-        dest: "{{ dotnet_test_root }}-invalid.tar.gz"
-        content: not a .NET SDK archive
-        mode: '0600'
+        - name: Reject an unsupported architecture before download
+          block:
+            - ansible.builtin.include_role:
+                name: dotnet
+              vars:
+                dotnet_artifacts: {}
+          rescue:
+            - ansible.builtin.set_fact:
+                dotnet_unsupported_rejected: "{{ ansible_failed_task.name == 'Reject unsupported .NET SDK architecture' }}"
 
-    - name: Reject an archive with a mismatched publisher checksum
-      block:
-        - ansible.builtin.include_role:
-            name: ../roles/dotnet
-          vars:
-            dotnet_install_dir: "{{ dotnet_test_root }}/checksum"
-            dotnet_artifacts:
-              x86_64:
-                url: "file://{{ dotnet_test_root }}-invalid.tar.gz"
-                checksum: "sha512:0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
-      rescue:
-        - ansible.builtin.set_fact:
-            checksum_mismatch_rejected: true
+        - name: Reject an archive with a mismatched publisher checksum
+          block:
+            - ansible.builtin.include_role:
+                name: dotnet
+              vars:
+                dotnet_artifacts:
+                  x86_64: "{{ dotnet_test_artifact }}"
+                  aarch64: "{{ dotnet_test_artifact }}"
+          rescue:
+            - ansible.builtin.set_fact:
+                dotnet_checksum_rejected: "{{ 'Checksum mismatch' in ansible_failed_result.stderr | default('') }}"
 
-    - name: Confirm checksum mismatch rejection
-      ansible.builtin.assert:
-        that: checksum_mismatch_rejected | default(false)
+        - name: Check that no failed install activated the SDK
+          ansible.builtin.stat:
+            path: "{{ mise_config_dir }}/conf.d/chezmoi-dotnet.toml"
+          register: dotnet_failed_environment
 
-    - name: Remove .NET role failure-path fixtures
-      ansible.builtin.file:
-        path: "{{ item }}"
-        state: absent
-      loop:
-        - "{{ dotnet_test_root }}"
-        - "{{ dotnet_test_root }}-invalid.tar.gz"
+        - name: Verify rejection and absence of activated environment
+          ansible.builtin.assert:
+            that:
+              - dotnet_unsupported_rejected | default(false)
+              - dotnet_checksum_rejected | default(false)
+              - not dotnet_failed_environment.stat.exists
+      always:
+        - name: Remove failure-path fixtures
+          ansible.builtin.file:
+            path: "{{ dotnet_test_root.path }}"
+            state: absent

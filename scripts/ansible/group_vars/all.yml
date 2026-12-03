@@ -1,21 +1,16 @@
 ---
 packages:
   - dnsutils
-  - btop
-  - yamllint
-  - jq
-  - yq
-  - shellcheck
+  - yamllint # Required by the distribution's ansible-lint package.
   - libclang-dev
-
-unlisted_packages:
-  - name: Dive
-    source: https://github.com/wagoodman/dive/releases/download/v0.13.1/dive_0.13.1_linux_amd64.deb
 
 # geerlingguy.go role variables - Go 1.27.4 (official go.dev Linux amd64 SHA-256)
 go_version: "1.27.4"
 go_install_clean: true
 go_checksum: "7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840"
+
+# mise owns fd and ripgrep; use the Galaxy role only for the Rust toolchain.
+rustup_cargo_crates: []
 
 uv_tools:
   - pre-commit
@@ -31,6 +26,27 @@ mise_tool_versions:
   python: "3.14.10"
   pnpm: "{{ pnpm_version }}"
   go: "{{ go_version }}"
+  github-cli: "2.106.0"
+  bat: "0.25.0"
+  fzf: "0.75.0"
+  oh-my-posh: "33.4.2"
+  oxlint: "1.96.0"
+  uv: "0.13.12"
+  ripgrep: "15.1.0"
+  fd: "10.4.2"
+  zoxide: "0.9.9"
+  dust: "1.2.4"
+  gping: "1.20.1"
+  tree-sitter: "0.26.8"
+  jq: "1.7.1"
+  "pypi:yq": "3.4.3"
+  shellcheck: "0.10.0"
+  btop: "1.3.2"
+  dive: "0.13.1"
+  "aqua:neovim/neovim": "0.12.7"
+  powershell: "7.6.10"
+  copilot: "1.0.119"
+  antigravity-cli: "1.5.9"
 mise_artifacts:
   x86_64:
     url: "https://github.com/jdx/mise/releases/download/v2026.12.2/mise-v2026.12.2-linux-x64"

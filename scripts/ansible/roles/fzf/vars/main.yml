@@ -1,4 +1,0 @@
----
-fzf_install_dir: "/usr/local/src/fzf"
-# Release tag v0.75.0 resolves to this immutable commit.
-fzf_version: "c7bf2b8eea25952dd257a466c0afa72faae206fb"

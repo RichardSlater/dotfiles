@@ -1,6 +1,6 @@
 # cargo
 
-Ansible role to install a curated set of Rust CLI tools with `cargo install`.
+Ansible role to install Rust CLI tools with `cargo install`. By default it installs `procs`; mise manages `fd` and `ripgrep`.
 
 ## Requirements
 
@@ -14,17 +14,7 @@ User-overridable variables from `defaults/main.yml`:
 
 ```yaml
 cargo_packages:
-  - name: tree-sitter-cli
-    binary: tree-sitter
-  - name: ripgrep
-    binary: rg
-  - name: fd-find
-    binary: fd
-  - name: zoxide
-  - name: du-dust
-    binary: dust
   - name: procs
-  - name: gping
 ```
 
 Each package entry can override the binary name used for verification when it differs from the crate name.

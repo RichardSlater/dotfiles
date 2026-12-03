@@ -1,20 +1,28 @@
 ---
 - name: Get installed uv tools
-  command: "uv tool list"
+  ansible.builtin.command:
+    argv: ["{{ mise_binary_path }}", exec, "uv@{{ mise_tool_versions.uv }}", --, uv, tool, list]
+    chdir: "{{ ansible_facts['env']['HOME'] }}"
   register: speckit_uv_tools
   changed_when: false
-  failed_when: false
-  environment:
-    PATH: "{{ ansible_facts['env']['HOME'] }}/.local/bin:{{ ansible_facts['env']['PATH'] }}"
 
 - name: Install SpecKit (Specify CLI) using uv
-  command: "uv tool install {{ speckit_package }} --from {{ speckit_repo_url }}"
+  ansible.builtin.command:
+    argv:
+      - "{{ mise_binary_path }}"
+      - exec
+      - "uv@{{ mise_tool_versions.uv }}"
+      - --
+      - uv
+      - tool
+      - install
+      - "{{ speckit_package }}"
+      - --from
+      - "{{ speckit_repo_url }}"
+    chdir: "{{ ansible_facts['env']['HOME'] }}"
   when: >-
-    (
-      speckit_uv_tools.stdout_lines | default([])
-    ) | select('match', '^' ~ speckit_package ~ ' ') | list | length == 0
-  environment:
-    PATH: "{{ ansible_facts['env']['HOME'] }}/.local/bin:{{ ansible_facts['env']['PATH'] }}"
+    speckit_uv_tools.stdout_lines | select('match', '^' ~ (speckit_package | regex_escape) ~ ' ') | list | length == 0
+  changed_when: true
 
 - name: Verify Specify CLI installation
   command: "specify --help"

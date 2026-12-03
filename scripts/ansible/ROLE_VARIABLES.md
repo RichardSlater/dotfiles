@@ -122,7 +122,7 @@ The roles below are the current priority set because they carry versions, instal
   - `podman_git_repo`: `https://github.com/containers/podman.git`
   - `podman_package_map`: runtime and network package map
   - `podman_build_tags`: `seccomp apparmor`
-  - `podman_user`: derived from `SUDO_USER` or `ansible_user_id`
+  - `podman_user`: derived from `ansible_facts['env']['SUDO_USER']` or `ansible_facts['user_id']`
 - Strategy: pinned source build from Git tag plus rootless configuration.
 - Current gap: runtime and network choices remain lightly documented compared with the build and rootless setup.
 
@@ -172,7 +172,8 @@ The roles below are the current priority set because they carry versions, instal
 
 - Files: `defaults/main.yml`, `vars/main.yml`
 - User-overridable variables:
-  - `cargo_packages`: package list containing `tree-sitter-cli`, `ripgrep`, `fd-find`, `zoxide`, `du-dust`, `procs`, and `gping`
+  - `cargo_packages`: package list containing `procs` by default.
+  - `rustup_cargo_crates`: set to `[]` in `group_vars/all.yml` so the Galaxy Rustup role does not install `fd-find` or `ripgrep`; mise manages them.
 - Internal variables:
   - none today
   - per-package `binary` overrides where the installed command differs from the package name

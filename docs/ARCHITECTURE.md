@@ -82,13 +82,7 @@ The current playbook in `scripts/ansible/playbook.yml` runs in this order:
 System roles:
 
 - `packages`
-- `bat`
-- `fzf`
 - `geerlingguy.go`
-- `gh`
-- `neovim`
-- `oh-my-posh`
-- `pwsh`
 - `tmux`
 - `zsh`
 - `wsl`
@@ -97,16 +91,13 @@ System roles:
 User roles:
 
 - `rootless-networking`
-- `mise` (Node.js, Bun, Python, pnpm, and developer Go)
+- `mise` (pinned developer runtimes and user CLI tools)
 - `pnpm` (optional global packages only)
 - `hurricanehrndz.rustup`
-- `cargo`
-- `uv`
-- `oxlint`
+- `cargo` (procs)
+- `uv` (uv tool packages, using mise-managed uv)
 - `speckit`
 - `dotnet`
-- `copilot_cli`
-- `antigravity-cli`
 - `container-cleanup`
 
 ### External dependencies

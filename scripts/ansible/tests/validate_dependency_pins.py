@@ -65,53 +65,16 @@ def main():
             f".NET {arch}",
         )
 
-        oxlint = defaults("oxlint")
-        version = oxlint["oxlint_version"]
-        binary = f"oxlint-{arch}-unknown-linux-gnu"
-        artifact(
-            oxlint["oxlint_artifacts"][arch],
-            f"https://github.com/oxc-project/oxc/releases/download/oxlint_v{version}/{binary}.tar.gz",
-            "sha256",
-            f"Oxlint {arch}",
-        )
-        check(
-            oxlint["oxlint_artifacts"][arch]["archive_binary_name"] == binary,
-            f"Oxlint {arch}: archive binary mismatch",
-        )
+    for name, version in shared["mise_tool_versions"].items():
+        if name not in {"node", "pnpm", "go"}:
+            check(re.fullmatch(r"[0-9]+(?:\.[0-9]+){1,3}", version), f"mise {name}: expected an exact version")
 
-    for role, key in [("pwsh", "pwsh_checksums"), ("oh-my-posh", "oh_my_posh_checksums")]:
-        values = defaults(role)[key]
-        for arch in ["amd64", "arm64"]:
-            checksum(values[arch], "sha256", f"{role} {arch}")
-
-    uv = defaults("uv")
-    checksum(uv["uv_checksum"], "sha256", "uv")
-    check(
-        uv["uv_download_url"] == "https://github.com/astral-sh/uv/releases/download/{{ uv_version }}/uv-{{ uv_platform }}.tar.gz",
-        "uv: URL must follow the configured version and platform",
-    )
     checksum(defaults("tmux")["tmux_checksum"], "sha256", "tmux")
-    copilot = defaults("copilot_cli")
-    version = copilot["copilot_cli_version"]
-    check(
-        copilot["copilot_cli_tarball_url"] == f"https://registry.npmjs.org/@github/copilot/-/copilot-{version}.tgz",
-        "Copilot: tarball URL/version mismatch",
-    )
-    checksum(copilot["copilot_cli_tarball_checksum"], "sha512", "Copilot")
 
-    for role, path, key in [
-        ("gh", "defaults", "gh_version"),
-        ("fzf", "vars", "fzf_version"),
-        ("neovim", "vars", "neovim_version"),
-        ("podman", "defaults", "podman_ref"),
-    ]:
-        values = load(f"roles/{role}/{path}/main.yml")
-        check(
-            re.fullmatch(r"[0-9a-f]{40}", values[key]) is not None,
-            f"{role}: expected a full immutable commit",
-        )
-        if role == "neovim":
-            check(values[key] == values["neovim_ref"], "Neovim: source refs disagree")
+    check(
+        re.fullmatch(r"[0-9a-f]{40}", defaults("podman")["podman_ref"]) is not None,
+        "Podman: expected a full immutable commit",
+    )
 
     podman_tasks = load("roles/podman/tasks/main.yml")
     clone = next(task for task in podman_tasks if task["name"] == "Clone Podman repository")

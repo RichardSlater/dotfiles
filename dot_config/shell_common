@@ -32,8 +32,7 @@ export VISUAL=$EDITOR
 [ -d "/snap/bin" ] && export PATH="/snap/bin:$PATH"
 
 # .NET Core SDK
-[ -d "$HOME/.dotnet" ] && export PATH="$HOME/.dotnet:$PATH"
-[ -d "$HOME/.dotnet" ] && export DOTNET_ROOT="$HOME/.dotnet"
+[ -d "$HOME/.dotnet/tools" ] && export PATH="$HOME/.dotnet/tools:$PATH"
 
 # Keep user-installed Go commands on PATH; mise supplies the Go runtime.
 go_user_path=${GOPATH:-"$HOME/go"}
@@ -66,15 +65,6 @@ for pnpm_global_bin in "$PNPM_HOME/bin" "$PNPM_HOME"; do
   fi
 done
 unset pnpm_global_bin
-
-# =============================================================================
-# .NET
-# =============================================================================
-if command -v dotnet &> /dev/null; then
-  dotnet_path=$(readlink -f "$(command -v dotnet)")
-  DOTNET_ROOT=$(dirname "$dotnet_path")
-  export DOTNET_ROOT
-fi
 
 # =============================================================================
 # SDKMAN (Java/Kotlin/Gradle/etc)

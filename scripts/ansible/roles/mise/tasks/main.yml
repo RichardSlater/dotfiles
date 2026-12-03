@@ -76,7 +76,7 @@
   changed_when: false
   failed_when: false
 
-- name: Install missing developer tools with mise
+- name: Install missing developer tools other than PyPI packages
   ansible.builtin.command:
     argv:
       - "{{ mise_binary_path }}"
@@ -86,7 +86,28 @@
   loop: "{{ mise_tool_checks.results }}"
   loop_control:
     label: "{{ item.item.key }}"
-  when: item.rc != 0
+  when:
+    - item.rc != 0
+    - not item.item.key.startswith('pypi:')
+  changed_when: true
+
+- name: Install missing PyPI tools with the pinned mise-managed uv
+  ansible.builtin.command:
+    argv:
+      - "{{ mise_binary_path }}"
+      - exec
+      - "uv@{{ mise_tool_versions.uv }}"
+      - --
+      - "{{ mise_binary_path }}"
+      - install
+      - "{{ item.item.key }}@{{ item.item.value }}"
+    chdir: "{{ ansible_facts['env']['HOME'] }}"
+  loop: "{{ mise_tool_checks.results }}"
+  loop_control:
+    label: "{{ item.item.key }}"
+  when:
+    - item.rc != 0
+    - item.item.key.startswith('pypi:')
   changed_when: true
 
 - name: Ensure the mise configuration drop-in directory exists
@@ -97,11 +118,11 @@
 
 - name: Set the default mise-managed developer tool versions
   ansible.builtin.copy:
-    dest: "{{ mise_config_dir }}/conf.d/chezmoi-{{ item.key }}.toml"
+    dest: "{{ mise_config_dir }}/conf.d/chezmoi-{{ item.key | regex_replace('[^a-zA-Z0-9_-]', '-') }}.toml"
     mode: '0644'
     content: |
       [tools]
-      {{ item.key }} = {{ item.value | to_json }}
+      {{ (item.key | to_json) if ':' in item.key else item.key }} = {{ item.value | to_json }}
       {% if item.key == 'python' %}
 
       [settings]

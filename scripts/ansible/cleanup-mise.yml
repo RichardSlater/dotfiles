@@ -1,0 +1,226 @@
+---
+- name: Retire the old system copies of mise-managed CLIs
+  hosts: localhost
+  gather_facts: true
+  vars:
+    cleanup_packages: [bat, btop, dive, jq, yq, shellcheck, powershell]
+    cleanup_commands: [bat, btop, dive, fzf, gh, jq, nvim, oh-my-posh, pwsh, shellcheck, yq]
+    cleanup_fixed_paths:
+      - /usr/local/bin/bat
+      - /usr/local/bin/fzf
+      - /usr/local/bin/gh
+      - /usr/local/bin/oh-my-posh
+      - /usr/local/src/fzf
+      - /usr/local/share/bash-completion/completions/gh
+      - /usr/local/share/fish/vendor_completions.d/gh.fish
+      - /usr/local/share/zsh/site-functions/_gh
+    cleanup_nvim_runtime: /usr/local/share/nvim/runtime
+    cleanup_nvim_manifest: /usr/local/src/neovim/build/install_manifest.txt
+    cleanup_nvim_allowed: >-
+      ^/usr/local/(bin/nvim|lib/nvim/parser/[a-zA-Z0-9_+-]+\.so|share/man/man1/nvim\.1|share/applications/nvim\.desktop|share/icons/hicolor/128x128/apps/nvim\.png|share/nvim/runtime(/[a-zA-Z0-9_.@+-]+)+)$
+  tasks:
+    - name: Require Debian and explicit confirmation for live cleanup
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['os_family'] == 'Debian'
+          - ansible_check_mode or (mise_cleanup_confirm | default(false) | bool)
+        fail_msg: Run with --check first, then with --ask-become-pass -e mise_cleanup_confirm=true.
+
+    - name: Verify each replacement resolves through the user's mise
+      ansible.builtin.command:
+        argv: ["{{ ansible_facts['env']['HOME'] }}/.local/bin/mise", which, "{{ item }}"]
+        chdir: "{{ ansible_facts['env']['HOME'] }}"
+      loop: "{{ cleanup_commands }}"
+      check_mode: false
+      changed_when: false
+
+    - name: Find GitHub CLI man pages installed by the old Makefile
+      ansible.builtin.find:
+        paths: /usr/local/share/man/man1
+        patterns: ['^gh(-[a-z0-9-]+)?\.1\Z']
+        use_regex: true
+        file_type: file
+      register: cleanup_gh_manpages
+
+    - name: Inspect the Neovim installation manifest
+      ansible.builtin.stat:
+        path: "{{ cleanup_nvim_manifest }}"
+        follow: false
+      register: cleanup_nvim_manifest_stat
+
+    - name: Inspect the legacy Neovim executable and runtime
+      ansible.builtin.stat:
+        path: "{{ item }}"
+        follow: false
+        get_checksum: false
+      loop: ['/usr/local/bin/nvim', '{{ cleanup_nvim_runtime }}']
+      register: cleanup_nvim_locations
+
+    - name: Require a trusted manifest before touching Neovim files
+      ansible.builtin.assert:
+        that:
+          - cleanup_nvim_manifest_stat.stat.exists
+          - cleanup_nvim_manifest_stat.stat.isreg
+          - cleanup_nvim_manifest_stat.stat.uid == 0
+          - not cleanup_nvim_manifest_stat.stat.wgrp
+          - not cleanup_nvim_manifest_stat.stat.woth
+        fail_msg: The legacy Neovim install has no usable root-owned CMake manifest. Review it manually.
+      when: >-
+        cleanup_nvim_manifest_stat.stat.exists
+        or cleanup_nvim_locations.results | selectattr('stat.exists') | list | length > 0
+
+    - name: Read the Neovim manifest when present
+      ansible.builtin.slurp:
+        src: "{{ cleanup_nvim_manifest }}"
+      register: cleanup_nvim_manifest_data
+      when: cleanup_nvim_manifest_stat.stat.exists
+
+    - name: Normalize and deduplicate paths from the Neovim manifest
+      ansible.builtin.set_fact:
+        cleanup_nvim_paths: >-
+          {{ (cleanup_nvim_manifest_data.content | default('') | b64decode).splitlines()
+             | reject('equalto', '') | map('regex_replace', '/+', '/') | unique | list }}
+
+    - name: Reject out-of-scope manifest entries
+      ansible.builtin.assert:
+        that:
+          - cleanup_nvim_paths | reject('match', cleanup_nvim_allowed) | list | length == 0
+          - cleanup_nvim_paths | select('search', '/\.{1,2}(/|$)') | list | length == 0
+          - not cleanup_nvim_locations.results[0].stat.exists or '/usr/local/bin/nvim' in cleanup_nvim_paths
+        fail_msg: Unexpected entries in the Neovim install manifest. Review them before cleanup.
+
+    - name: Inspect the runtime before moving it as a directory
+      ansible.builtin.find:
+        paths: "{{ cleanup_nvim_runtime }}"
+        recurse: true
+        hidden: true
+        follow: false
+        file_type: any
+      register: cleanup_nvim_runtime_entries
+      when: cleanup_nvim_locations.results[1].stat.exists
+
+    - name: Refuse to move a runtime containing files outside the manifest
+      ansible.builtin.assert:
+        that:
+          - cleanup_nvim_locations.results[1].stat.isdir
+          - >-
+            cleanup_nvim_runtime_entries.files | rejectattr('isdir') | map(attribute='path')
+            | difference(cleanup_nvim_paths) | length == 0
+          - cleanup_nvim_runtime_entries.skipped_paths | default({}) | length == 0
+        fail_msg: The Neovim runtime contains unlisted or unreadable files. Review it manually.
+      when: cleanup_nvim_locations.results[1].stat.exists
+
+    - name: Inspect all cleanup paths without changing the system
+      vars:
+        cleanup_inspection: |
+          for path do
+            if [ ! -e "$path" ] && [ ! -L "$path" ]; then continue; fi
+            parent=${path%/*}
+            if [ "$(realpath -e -- "$parent")" != "$parent" ] || [ "$(stat -c '%u' -- "$path")" != 0 ]; then
+              printf 'Unexpected owner or symlinked parent: %s\n' "$path" >&2
+              exit 1
+            fi
+            case "$path" in
+              /usr/local/bin/bat) test "$(readlink -- "$path")" = /usr/bin/batcat ;;
+              /usr/local/bin/fzf) test "$(readlink -- "$path")" = /usr/local/src/fzf/bin/fzf ;;
+              /usr/local/src/fzf|/usr/local/share/nvim/runtime) test ! -L "$path" && test -d "$path" ;;
+              *) test ! -L "$path" && test -f "$path" ;;
+            esac || { printf 'Unexpected file type or symlink target: %s\n' "$path" >&2; exit 1; }
+            printf '%s\n' "$path"
+          done
+      ansible.builtin.command:
+        expand_argument_vars: false
+        argv: >-
+          {{ ['/bin/sh', '-eu', '-c', cleanup_inspection, 'inspect-legacy-files']
+             + cleanup_fixed_paths
+             + (cleanup_gh_manpages.files | map(attribute='path') | list)
+             + (cleanup_nvim_paths | reject('search', '^/usr/local/share/nvim/runtime/') | list)
+             + [cleanup_nvim_runtime] }}
+      register: cleanup_present_paths
+      check_mode: false
+      changed_when: false
+
+    - name: Gather installed APT packages
+      ansible.builtin.package_facts:
+        manager: apt
+
+    - name: Limit cleanup to allowlisted packages that are still installed
+      ansible.builtin.set_fact:
+        cleanup_installed_packages: "{{ cleanup_packages | intersect(ansible_facts.packages.keys() | list) | sort }}"
+
+    - name: Simulate removing only the allowlisted APT packages
+      ansible.builtin.command:
+        argv: "{{ ['apt-get', '-s', 'remove', '--no-auto-remove'] + cleanup_installed_packages }}"
+      environment:
+        LC_ALL: C
+      register: cleanup_apt_plan
+      check_mode: false
+      changed_when: false
+      when: cleanup_installed_packages | length > 0
+
+
+    - name: Check the APT plan for collateral changes
+      ansible.builtin.assert:
+        that:
+          - cleanup_apt_plan.stdout_lines | default([]) | select('match', '^(Inst|Conf|Purg) ') | list | length == 0
+          - cleanup_apt_removals | difference(cleanup_installed_packages) | length == 0
+        fail_msg: "APT proposed out-of-scope changes: {{ cleanup_apt_plan.stdout | default('') }}"
+      vars:
+        cleanup_apt_removals: >-
+          {{ cleanup_apt_plan.stdout_lines | default([]) | select('match', '^Remv ') | map('split') | map(attribute='1')
+             | map('regex_replace', ':.*$', '') | list }}
+
+    - name: Report cleanup scope
+      ansible.builtin.debug:
+        msg:
+          - "Legacy paths to archive: {{ cleanup_present_paths.stdout_lines | length }} (use -v for the list)"
+          - "APT removals: {{ cleanup_apt_plan.stdout_lines | default([]) | select('match', '^Remv ') | list }}"
+
+    - name: List reviewed legacy paths
+      ansible.builtin.debug:
+        var: cleanup_present_paths.stdout_lines
+        verbosity: 1
+
+    - name: Remove the reviewed packages without purging or autoremove
+      ansible.builtin.command:
+        argv: "{{ ['apt-get', '--yes', 'remove', '--no-auto-remove'] + cleanup_installed_packages }}"
+      environment:
+        DEBIAN_FRONTEND: noninteractive
+        LC_ALL: C
+      become: true
+      changed_when: true
+      when:
+        - not ansible_check_mode
+        - cleanup_apt_plan.stdout_lines | default([]) | select('match', '^Remv ') | list | length > 0
+
+    - name: Archive old source-installed files outside PATH
+      become: true
+      when:
+        - not ansible_check_mode
+        - cleanup_present_paths.stdout_lines | length > 0
+      block:
+        - name: Create a root-owned rollback directory
+          ansible.builtin.tempfile:
+            path: /var/backups
+            prefix: chezmoi-mise-cli-
+            state: directory
+          register: cleanup_backup
+
+        - name: Show the rollback directory before moving files
+          ansible.builtin.debug:
+            msg: "Legacy files are being archived under {{ cleanup_backup.path }} with their original path layout."
+
+        - name: Move the reviewed paths into the rollback directory
+          vars:
+            cleanup_move: |
+              for path do
+                dest="$CLEANUP_BACKUP$path"
+                install -d -m 0700 -- "${dest%/*}"
+                mv -T -- "$path" "$dest"
+              done
+          ansible.builtin.command:
+            expand_argument_vars: false
+            argv: "{{ ['/bin/sh', '-eu', '-c', cleanup_move, 'archive-legacy-files'] + cleanup_present_paths.stdout_lines }}"
+          environment:
+            CLEANUP_BACKUP: "{{ cleanup_backup.path }}"
+          changed_when: true

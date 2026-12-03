@@ -55,6 +55,10 @@ zstyle ':completion:*' verbose true
 zstyle ':completion:*:*:kill:*:processes' list-colors '=(#b) #([0-9]#)*=0=01;31'
 zstyle ':completion:*:kill:*' command 'ps -u $USER -o pid,%cpu,tty,cputime,cmd'
 
+if command -v mise &> /dev/null; then
+  eval "$(mise activate zsh)"
+fi
+
 # Aliases
 [ -f "$HOME/.config/zsh_aliases" ] && source "$HOME/.config/zsh_aliases"
 [ -f "$HOME/.config/windows_aliases" ] && source "$HOME/.config/windows_aliases"
@@ -63,7 +67,7 @@ zstyle ':completion:*:kill:*' command 'ps -u $USER -o pid,%cpu,tty,cputime,cmd'
 [ -f /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ] && source /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
 
 # Fuzzy finder
-if command -v fzf &> /dev/null; then
+if [[ -r "$HOME/.config/.fzf.zsh" ]] && command -v fzf &> /dev/null; then
   source "$HOME/.config/.fzf.zsh"
 fi
 
@@ -110,10 +114,6 @@ fi
 
 if command -v uv &> /dev/null; then
   eval "$(uv generate-shell-completion zsh)"
-fi
-
-if command -v mise &> /dev/null; then
-  eval "$(mise activate zsh)"
 fi
 
 [[ -e "$HOME/.local/lib/oracle-cli/lib/python3.13/site-packages/oci_cli/bin/oci_autocomplete.sh" ]] && source "$HOME/.local/lib/oracle-cli/lib/python3.13/site-packages/oci_cli/bin/oci_autocomplete.sh"
