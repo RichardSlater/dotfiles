@@ -1,0 +1,2 @@
+# Ansible's locally downloaded roles and collections.
+/scripts/ansible/.ansible/
