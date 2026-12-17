@@ -133,3 +133,36 @@
       set_gobin = false
       {% endif %}
   loop: "{{ mise_tool_versions | dict2items }}"
+
+- name: Resolve the configured Python installation
+  ansible.builtin.command:
+    argv: ["{{ mise_binary_path }}", where, "python@{{ mise_tool_versions.python }}"]
+    chdir: "{{ ansible_facts['env']['HOME'] }}"
+  register: mise_python_path
+  changed_when: false
+
+- name: Verify the configured Python before removing older versions
+  ansible.builtin.command:
+    argv: ["{{ mise_python_path.stdout }}/bin/python3", --version]
+  register: mise_python_version
+  changed_when: false
+  failed_when: mise_python_version.stdout | trim != 'Python ' ~ mise_tool_versions.python
+
+- name: List installed mise-managed Python versions
+  ansible.builtin.command:
+    argv: ["{{ mise_binary_path }}", ls, --installed, --json, python]
+    chdir: "{{ ansible_facts['env']['HOME'] }}"
+  register: mise_python_installed
+  changed_when: false
+
+- name: Remove older mise-managed Python versions
+  ansible.builtin.command:
+    argv: ["{{ mise_binary_path }}", uninstall, "python@{{ item.version }}"]
+    chdir: "{{ ansible_facts['env']['HOME'] }}"
+  loop: "{{ mise_python_installed.stdout | from_json }}"
+  loop_control:
+    label: "{{ item.version }}"
+  when:
+    - item.version is match('^[0-9]+(\\.[0-9]+)+$')
+    - item.version is version(mise_tool_versions.python, '<')
+  changed_when: true

@@ -83,7 +83,7 @@ Pinned Galaxy roles and collections currently include:
 - `geerlingguy.go`
 - `hurricanehrndz.rustup`
 - `ansible.posix 2.2.2`
-- `community.general 13.5.0` (requires ansible-core >=2.18)
+- `community.general 14.1.0` (requires ansible-core >=2.19)
 
 The reviewed versions, artifact checksums, immutable source commits, supported
 architectures, and integrity exceptions for direct provisioning inputs are in

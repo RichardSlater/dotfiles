@@ -15,7 +15,7 @@
       "pypi:yq": "3.4.3"
       uv: "0.13.12"
     mise_config_dir: "{{ mise_test_root.path }}/config/mise"
-    mise_test_checksum: "sha256:6a7f28240eb88b2162f0384fb41010c025cf986eaae3b1e3588fdb4cc7212b01"
+    mise_test_checksum: "sha256:ad07637463c89090546fb5a4d89f5bff4f1d6678cb7c3eca4e8d88dc49bc6f4e"
   tasks:
     - name: Create mise role test fixture directory
       ansible.builtin.tempfile:
@@ -40,19 +40,39 @@
             shift 3
             exec "$@"
           fi
+          if [ "$1" = ls ]; then
+            if [ -d "${0%/*}/python@3.13.1" ]; then
+              printf '%s\n' '[{"version":"3.13.1"},{"version":"3.14.10"},{"version":"3.15.0"}]'
+            else
+              printf '%s\n' '[]'
+            fi
+            exit 0
+          fi
           case "$2" in
-            node@26.14.0|bun@1.4.5|python@3.14.10|pnpm@12.26.0|go@1.27.4|github-cli@2.106.0|uv@0.13.12|pypi:yq@3.4.3) ;;
+            node@26.14.0|bun@1.4.5|python@3.13.1|python@3.14.10|pnpm@12.26.0|go@1.27.4|github-cli@2.106.0|uv@0.13.12|pypi:yq@3.4.3) ;;
             *) exit 1 ;;
           esac
           runtime="${0%/*}/$2"
           case "$1" in
             where) test -d "$runtime" && printf '%s\n' "$runtime" ;;
+            uninstall) rmdir "$runtime" ;;
             install)
               if [ "$2" = pypi:yq@3.4.3 ]; then test "${TEST_PINNED_UV:-}" = 1; fi
               mkdir "$runtime"
+              if [ "$2" = python@3.14.10 ]; then
+                mkdir "$runtime/bin"
+                printf '#!/bin/sh\necho Python 3.14.10\n' > "$runtime/bin/python3"
+                chmod +x "$runtime/bin/python3"
+              fi
               ;;
             *) exit 1 ;;
           esac
+
+    - name: Create an older managed Python fixture
+      ansible.builtin.file:
+        path: "{{ mise_test_root.path }}/install/python@3.13.1"
+        state: directory
+        mode: '0755'
 
     - name: Install mise from a supported architecture fixture
       ansible.builtin.include_role:
@@ -67,6 +87,15 @@
           aarch64:
             url: "file://{{ mise_test_root.path }}/mise"
             checksum: "{{ mise_test_checksum }}"
+
+    - name: Check older Python was removed
+      ansible.builtin.stat:
+        path: "{{ mise_test_root.path }}/install/python@3.13.1"
+      register: mise_old_python
+
+    - name: Assert older Python was removed
+      ansible.builtin.assert:
+        that: not mise_old_python.stat.exists
 
     - name: Verify fixture mise installation
       ansible.builtin.command: "{{ mise_test_root.path }}/install/mise --version"

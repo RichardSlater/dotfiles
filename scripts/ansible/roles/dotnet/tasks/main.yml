@@ -75,3 +75,22 @@
       {{ dotnet_mise_configuration }}
       [env]
       DOTNET_ROOT = {{ dotnet_mise_path.stdout | to_json }}
+
+- name: List installed mise-managed .NET SDKs
+  ansible.builtin.command:
+    argv: ["{{ mise_binary_path }}", ls, --installed, --json, "http:dotnet"]
+    chdir: "{{ ansible_facts['env']['HOME'] }}"
+  register: dotnet_mise_installed
+  changed_when: false
+
+- name: Remove mise-managed .NET 10 SDKs after activating the verified replacement
+  ansible.builtin.command:
+    argv: ["{{ mise_binary_path }}", uninstall, "http:dotnet@{{ item.version }}"]
+    chdir: "{{ ansible_facts['env']['HOME'] }}"
+  loop: "{{ dotnet_mise_installed.stdout | from_json }}"
+  loop_control:
+    label: "{{ item.version }}"
+  when:
+    - dotnet_sdk_version is version('11.0.0', '>=')
+    - item.version is match('^10\\.[0-9]+\\.[0-9]+$')
+  changed_when: true

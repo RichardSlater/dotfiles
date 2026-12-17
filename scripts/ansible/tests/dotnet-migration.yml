@@ -1,0 +1,88 @@
+---
+- name: Test the mise-managed .NET migration
+  hosts: localhost
+  connection: local
+  gather_facts: true
+  vars:
+    mise_binary_path: "{{ fixture.path }}/mise"
+    mise_config_dir: "{{ fixture.path }}/config"
+    dotnet_sdk_version: '11.0.101'
+  tasks:
+    - name: Create fixture directory
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: dotnet_migration
+      register: fixture
+
+    - name: Exercise migration in an isolated fixture
+      block:
+        - name: Create fixture directories
+          ansible.builtin.file:
+            path: "{{ item }}"
+            state: directory
+            mode: '0700'
+          loop:
+            - "{{ mise_config_dir }}/conf.d"
+            - "{{ fixture.path }}/sdk"
+            - "{{ fixture.path }}/old10"
+            - "{{ fixture.path }}/old9"
+
+        - name: Create a verified SDK fixture
+          ansible.builtin.copy:
+            dest: "{{ fixture.path }}/sdk/dotnet"
+            mode: '0755'
+            content: |
+              #!/bin/sh
+              echo 11.0.101
+
+        - name: Create a mise fixture
+          ansible.builtin.copy:
+            dest: "{{ mise_binary_path }}"
+            mode: '0755'
+            content: |
+              #!/bin/sh
+              set -eu
+              root="${0%/*}"
+              case "$1" in
+                where) printf '%s\n' "$root/sdk" ;;
+                ls)
+                  if [ -d "$root/old10" ]; then
+                    echo '[{"version":"10.0.404"},{"version":"9.0.1"},{"version":"11.0.101"}]'
+                  else
+                    echo '[{"version":"9.0.1"},{"version":"11.0.101"}]'
+                  fi ;;
+                uninstall)
+                  test "$2" = http:dotnet@10.0.404
+                  test -f "$root/config/conf.d/chezmoi-dotnet.toml"
+                  rmdir "$root/old10" ;;
+                *) exit 1 ;;
+              esac
+
+        - name: Run the .NET role
+          ansible.builtin.include_role:
+            name: dotnet
+
+        - name: Run the .NET role again
+          ansible.builtin.include_role:
+            name: dotnet
+
+        - name: Inspect old .NET 10 fixture
+          ansible.builtin.stat:
+            path: "{{ fixture.path }}/old10"
+          register: old10
+
+        - name: Inspect old .NET 9 fixture
+          ansible.builtin.stat:
+            path: "{{ fixture.path }}/old9"
+          register: old9
+
+        - name: Assert only .NET 10 was removed
+          ansible.builtin.assert:
+            that:
+              - not old10.stat.exists
+              - old9.stat.exists
+      always:
+        - name: Remove fixture directory
+          ansible.builtin.file:
+            path: "{{ fixture.path }}"
+            state: absent
